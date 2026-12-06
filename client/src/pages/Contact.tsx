@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -29,6 +29,7 @@ import { useSEO } from "@/hooks/use-seo";
 import { MapPin, Mail, Phone, Check, Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { insertContactSchema, type InsertContact } from "@shared/schema";
+import { Turnstile, turnstileEnabled, type TurnstileHandle } from "@/components/ui/turnstile";
 
 const contactFormSchema = insertContactSchema.extend({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -54,6 +55,11 @@ export default function Contact() {
 
   const { toast } = useToast();
   const [submitted, setSubmitted] = useState(false);
+  // Turnstile token for the "are you a person" check. Each token works once, so the widget is
+  // reset after every attempt. Not needed while no site key is set.
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileHandle>(null);
+  const waitingForCheck = turnstileEnabled && !turnstileToken;
 
   const form = useForm<ContactFormData>({
     resolver: zodResolver(contactFormSchema),
@@ -68,14 +74,16 @@ export default function Contact() {
 
   const mutation = useMutation({
     mutationFn: async (data: ContactFormData) => {
-      const response = await apiRequest("POST", "/api/contact", data);
+      const response = await apiRequest("POST", "/api/contact", { ...data, turnstileToken: turnstileToken ?? undefined });
       return response.json();
     },
     onSuccess: () => {
       setSubmitted(true);
       form.reset();
+      turnstileRef.current?.reset();
     },
     onError: () => {
+      turnstileRef.current?.reset();
       toast({
         title: "Error",
         description: "Something went wrong. Please try again.",
@@ -291,9 +299,11 @@ export default function Contact() {
                         )}
                       />
 
+                      <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
+
                       <Button
                         type="submit"
-                        disabled={mutation.isPending}
+                        disabled={mutation.isPending || waitingForCheck}
                         className="w-full bg-[#B8D0C0] text-[#0F0F0F] hover:bg-[#568F69] hover:text-white font-semibold disabled:opacity-70"
                         data-testid="button-submit-contact"
                       >
