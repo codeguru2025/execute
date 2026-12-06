@@ -46,3 +46,12 @@ Decisions, bugs and lessons, newest last. Each bug: what happened, cause, fix, l
   form would post to a page that cannot save it. App Platform (app.yaml) is the working host.
 - The main browser bundle is about 600 kB (184 kB compressed). Splitting it would make the first visit faster on
   phones.
+
+### 6 December, later: rebased before push
+- Rebased onto main (the search engine changes and the automatic checks). Type check and build clean again; server
+  checks 2 of 2 with the always pass test key; browser keys on run 7 times: 6 runs 22 of 22, one run 21 of 22.
+  That run's output was cut to its last line, so which check missed is not known; it did not come back in the next
+  6 runs. Most likely the "button is shut at first look" check, which races Cloudflare's test key (it can answer
+  in a moment). Watch for it; if it returns, make that check wait on a blocked Cloudflare script instead of a race.
+- Lesson: stopping a background `npx tsx` server stops only the wrapper; the node server underneath kept the port.
+  The next run then talked to the old server. Stop test servers by their port, and check the port is free.
